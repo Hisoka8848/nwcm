@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>展陈大纲在线编辑 - 模版对齐版</title>
+
+  <link rel='stylesheet' href='https://cdn.jsdelivr.net/npm/luckysheet@latest/dist/plugins/css/pluginsCss.css' />
+  <link rel='stylesheet' href='https://cdn.jsdelivr.net/npm/luckysheet@latest/dist/plugins/plugins.css' />
+  <link rel='stylesheet' href='https://cdn.jsdelivr.net/npm/luckysheet@latest/dist/css/luckysheet.css' />
+  <link rel='stylesheet' href='https://cdn.jsdelivr.net/npm/luckysheet@latest/dist/assets/iconfont/iconfont.css' />
+
+  <script src="https://cdn.jsdelivr.net/npm/luckysheet@latest/dist/plugins/js/plugin.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/luckysheet@latest/dist/luckysheet.umd.js"></script>
+
+  <style>
+    /* 简单的旋转动画 CSS */
+    .loader {
+      border: 6px solid #f3f3f3;
+      border-top: 6px solid #4472c4;
+      border-radius: 50%;
+      width: 50px;
+      height: 50px;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    /* 让蒙版支持 flex 布局以居中 */
+    #loadingOverlay { display: none; }
+
+    body { margin: 0; padding: 0; }
+    .top-bar {
+      height: 60px;
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      background: #ffffff;
+      border-bottom: 1px solid #dcdfe6;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    }
+    #luckysheet {
+      margin: 0px; padding: 0px;
+      position: absolute;
+      width: 100%;
+      height: calc(100vh - 60px);
+      left: 0px; top: 60px;
+    }
+    .btn-export {
+      background: #4472c4;
+      color: #fff;
+      border: none;
+      padding: 10px 25px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .btn-export:hover { background: #335599; }
+  </style>
+</head>
+<body>
+
+<div class="top-bar">
+  <button class="btn-export" onclick="downloadExcel()">导出正式 Excel</button>
+
+  <button class="btn-ai" onclick="document.getElementById('fileInput').click()"
+          style="background: #67c23a; color: #fff; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; margin-left: 10px;">
+    AI 智能推荐大纲 (上传 Docx)
+  </button>
+  <input type="file" id="fileInput" style="display: none;" accept=".docx" onchange="handleFileUpload(this)">
+
+<!--  <span id="loadingStatus" style="margin-left: 10px; color: #4472c4; display: none;">AI 正在思考中...</span>-->
+</div>
+
+<div id="loadingOverlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+     background: rgba(255,255,255,0.8); z-index: 9999; flex-direction: column; align-items: center; justify-content: center;">
+  <div class="loader"></div>
+  <div style="margin-top: 15px; color: #4472c4; font-size: 18px; font-weight: bold;">AI 正在思考中，请稍候...</div>
+</div>
+
+<div id="luckysheet"></div>
+
+<script th:inline="javascript">
+
+  function handleFileUpload(input) {
+    const file = input.files[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    // --- 显示全屏蒙版 ---
+    const overlay = document.getElementById('loadingOverlay');
+    overlay.style.display = 'flex'; // 使用 flex 以确保内容居中
+
+    fetch('/exhibition/ai-recommend', {
+      method: 'POST',
+      body: formData
+    })
+            .then(res => res.json())
+            .then(data => {
+              // --- 关闭蒙版 ---
+              overlay.style.display = 'none';
+              if (data && data.length > 0) {
+                updateLuckysheet(data); // 调用更新表格的方法
+              }
+            })
+            .catch(err => {
+              // --- 关闭蒙版 ---
+              overlay.style.display = 'none';
+              alert("AI 生成失败，请检查 Dify 工作流配置");
+              console.error(err);
+            });
+  }
+
+  // 将 AI 数据动态写入 Luckysheet
+  // function updateLuckysheet(aiData) {
+  //   let celldata = [];
+  //   // 1. 重新生成表头
+  //   const headers = ["一级标题\n(分区名称)", "二级标题\n(分类内容)", "三级标题\n(展示成果)", "成果标题", "成果简介", "提供素材情况", "展示形式建议/要求", "提供单位", "联系人和联系方式"];
+  //   headers.forEach((h, i) => {
+  //     celldata.push({ "r": 0, "c": i, "v": { "v": h, "bl": 1, "fc": "#ffffff", "bg": "#4472c4", "ht": 1, "vt": 1, "tb": 2 } });
+  //   });
+  //
+  //   // 2. 填充 AI 数据
+  //   aiData.forEach((item, index) => {
+  //     let r = index + 1;
+  //     // 辅助函数 addCell (见之前的代码)
+  //     addCell(celldata, r, 0, item.level1);
+  //     addCell(celldata, r, 1, item.level2);
+  //     addCell(celldata, r, 2, item.level3);
+  //     addCell(celldata, r, 3, item.title);
+  //     addCell(celldata, r, 4, item.intro);
+  //     addCell(celldata, r, 5, item.material);
+  //     addCell(celldata, r, 6, item.suggestion);
+  //     addCell(celldata, r, 7, item.unit);
+  //     addCell(celldata, r, 8, item.contact);
+  //   });
+  //
+  //   // 3. 销毁并重建表格
+  //   luckysheet.destroy();
+  //   luckysheet.create({
+  //     container: 'luckysheet',
+  //     lang: 'zh',
+  //     data: [{
+  //       "name": "AI推荐大纲",
+  //       "celldata": celldata,
+  //       "config": {
+  //         "columnlen": { "4": 400 }
+  //       }
+  //     }]
+  //   });
+  // }
+  /**
+   * 接收后端打平后的 List<ExhibitionRowVO> 并更新表格
+   */
+  function updateLuckysheet(aiData) {
+    let celldata = [];
+
+    // 定义表头 (对应你模版的 9 列)
+    const headers = [
+      "一级标题\n(分区名称)",   // col 0
+      "二级标题\n(分类内容)",   // col 1
+      "三级标题\n(展示成果)",   // col 2
+      "成果标题",              // col 3
+      "成果简介",              // col 4
+      "提供素材情况",          // col 5
+      "展示形式建议/要求",      // col 6
+      "提供单位",              // col 7
+      "联系人和联系方式"       // col 8
+    ];
+
+    // 渲染表头样式
+    headers.forEach((h, i) => {
+      celldata.push({
+        "r": 0, "c": i,
+        "v": { "v": h, "bl": 1, "fc": "#ffffff", "bg": "#4472c4", "ht": 1, "vt": 1, "tb": 2 }
+      });
+    });
+
+    // 填充打平后的数据
+    aiData.forEach((item, index) => {
+      let r = index + 1;
+      // 这里的字段名 item.xxx 必须和 Java 里的 ExhibitionRowVO 属性名一致
+      addCell(celldata, r, 0, item.level1);
+      addCell(celldata, r, 1, item.level2);
+      addCell(celldata, r, 2, item.level3);
+      addCell(celldata, r, 3, item.title);
+      addCell(celldata, r, 4, item.intro);
+      addCell(celldata, r, 5, item.material);   // 即使为空也占个位
+      addCell(celldata, r, 6, item.suggestion); // 这里对应 JSON 里的 "展示形式"
+      addCell(celldata, r, 7, item.unit);
+      addCell(celldata, r, 8, item.contact);    // 这里对应 JSON 里的 "联系人和联系方式"
+    });
+
+    // 刷新 Luckysheet
+    luckysheet.destroy();
+    luckysheet.create({
+      container: 'luckysheet',
+      lang: 'zh',
+      showinfobar: false,
+      data: [{
+        "name": "AI生成大纲",
+        "celldata": celldata,
+        "config": {
+          "columnlen": {
+            "0": 120, "1": 150, "2": 150, "3": 180, "4": 400, "8": 180
+          },
+          "rowlen": { "0": 60 }
+        }
+      }]
+    });
+  }
+
+  // 辅助函数：向 celldata 添加单元格数据
+  function addCell(celldata, r, c, val) {
+    val = (val === null || val === undefined) ? "" : val;
+    celldata.push({
+      "r": r,
+      "c": c,
+      "v": { "v": val, "vt": 1, "tb": 2, "ht": 0 }
+    });
+  }
+
+  var flatList = [[${flatList}]];
+
+  $(function () {
+    var celldata = [];
+
+    // 1. 精确对齐模版的表头标题 (带换行符以匹配样式)
+    var headers = [
+      "一级标题\n(分区名称)",
+      "二级标题\n(分类内容)",
+      "三级标题\n(展示成果)",
+      "成果标题",
+      "成果简介",
+      "提供素材情况",
+      "展示形式建议/要求",
+      "提供单位",
+      "联系人和联系方式"
+    ];
+
+    // 2. 渲染表头样式 (蓝色背景 #4472c4, 白色文字)
+    headers.forEach(function(h, i) {
+      celldata.push({
+        "r": 0, "c": i,
+        "v": {
+          "v": h,
+          "bl": 1,         // 加粗
+          "fc": "#ffffff", // 白色
+          "bg": "#4472c4", // 模版标准蓝
+          "ht": 1,         // 水平居中
+          "vt": 1,         // 垂直居中
+          "tb": 2          // 自动换行
+        }
+      });
+    });
+
+    // 3. 填充数据行
+    if (flatList && flatList.length > 0) {
+      flatList.forEach(function(item, index) {
+        var r = index + 1;
+        // 注意：这里字段名必须和你 ExhibitionRowVO 一致
+        addCell(celldata, r, 0, item.level1);
+        addCell(celldata, r, 1, item.level2);
+        addCell(celldata, r, 2, item.level3);
+        addCell(celldata, r, 3, item.title);
+        addCell(celldata, r, 4, item.intro);
+        addCell(celldata, r, 5, item.material || "视频/图片/文档"); // 默认占位
+        addCell(celldata, r, 6, item.suggestion || "屏幕/展墙/灯箱"); // 默认占位
+        addCell(celldata, r, 7, item.unit);
+        addCell(celldata, r, 8, item.contact);
+      });
+    }
+
+    // 4. 创建表格并配置列宽
+    luckysheet.create({
+      container: 'luckysheet',
+      lang: 'zh',
+      showinfobar: false,
+      data: [{
+        "name": "详细大纲",
+        "celldata": celldata,
+        "config": {
+          "columnlen": {
+            "0": 120, // 一级标题
+            "1": 150, // 二级标题
+            "2": 150, // 三级标题
+            "3": 180, // 成果标题
+            "4": 350, // 成果简介 (给最宽)
+            "5": 120, // 素材
+            "6": 150, // 形式建议
+            "7": 120, // 单位
+            "8": 150  // 联系方式
+          },
+          "rowlen": {
+            "0": 60   // 表头高度加大，方便显示换行文案
+          }
+        }
+      }]
+    });
+  });
+
+  function addCell(celldata, r, c, val) {
+    if (val === null || val === undefined) val = "";
+    celldata.push({ "r": r, "c": c, "v": { "v": val, "vt": 1, "tb": 2, "ht": 0 } });
+  }
+
+  // 5. 导出逻辑 (抓取页面最新修改的数据)
+  function downloadExcel() {
+    var sheet = luckysheet.getluckysheetfile()[0].data;
+    var exportList = [];
+
+    // 遍历 Luckysheet 内部数据矩阵 (跳过第0行表头)
+    for (var i = 1; i < sheet.length; i++) {
+      var row = sheet[i];
+      // 只要成果标题或简介不为空，就视为有效行
+      if ((row[3] && row[3].v) || (row[4] && row[4].v)) {
+        exportList.push({
+          level1: row[0] ? row[0].v : "",
+          level2: row[1] ? row[1].v : "",
+          level3: row[2] ? row[2].v : "",
+          title:  row[3] ? row[3].v : "",
+          intro:  row[4] ? row[4].v : "",
+          material: row[5] ? row[5].v : "",
+          suggestion: row[6] ? row[6].v : "",
+          unit: row[7] ? row[7].v : "",
+          contact: row[8] ? row[8].v : ""
+        });
+      }
+    }
+
+    // 调用后端导出接口
+    fetch('/exhibition/export', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(exportList)
+    })
+            .then(res => res.blob())
+            .then(blob => {
+              var url = window.URL.createObjectURL(blob);
+              var a = document.createElement('a');
+              a.href = url;
+              a.download = "展陈详细大纲_导出.xlsx";
+              a.click();
+              window.URL.revokeObjectURL(url);
+            })
+            .catch(err => alert("导出出错，请检查后端 /export 接口"));
+  }
+</script>
+
+</body>
+</html>

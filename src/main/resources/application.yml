@@ -1,0 +1,5 @@
+dify:
+  workflow:
+    recommendation:
+      api-key: "app-gDcsfoIfyGIXN2f4EALZTVNS"
+      url: "http://localhost/v1/workflows/run"
