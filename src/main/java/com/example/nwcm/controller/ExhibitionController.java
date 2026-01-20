@@ -42,6 +42,28 @@ public class ExhibitionController {
         model.addAttribute("flatList", list);
         return "luckysheet_demo";
     }
+
+    @GetMapping("/preview/univer")
+    public String previewViewUniver(Model model) {
+        // 返回 Univer 静态页面
+        return "forward:/index.html";
+    }
+
+    @GetMapping("/preview/data")
+    @ResponseBody
+    public List<ExhibitionRowVO> getPreviewData() {
+        // 模拟数据测试，确保页面能打开
+        List<ExhibitionRowVO> list = new ArrayList<>();
+        ExhibitionRowVO testVo = new ExhibitionRowVO();
+        testVo.setLevel1("测试分区A");
+        testVo.setLevel2("分类01");
+        testVo.setLevel3("展示成果X");
+        testVo.setTitle("AI自动生成标题");
+        testVo.setIntro("这是一个测试简介...");
+        list.add(testVo);
+
+        return list;
+    }
 //    @PostMapping("/export")
 //    public void export(HttpServletRequest request, HttpServletResponse response) throws IOException {
 //        // 接收前端修改后的 JSON 数据
